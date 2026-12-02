@@ -1,0 +1,59 @@
+# Coloca em: .github/workflows/build-prey-rg556.yml  (no teu fork)
+name: Build Prey RG556 (arm64)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Espaço em disco
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android/sdk/ndk/* || true
+          df -h
+
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: 11
+          distribution: temurin
+          cache: gradle
+
+      - name: Aplicar identidade
+        run: bash apply_identity.sh com.paolsbit.preyrg556 "Prey RG556 Edition"
+
+      - name: Keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > $RUNNER_TEMP/release.keystore
+            echo "KS_PASS=$KS_PASS" >> $GITHUB_ENV
+          else
+            echo "Sem secrets: a gerar keystore temporária (o APK não poderá ser atualizado por cima de outro)."
+            keytool -genkeypair -keystore $RUNNER_TEMP/release.keystore -alias preyrg556 \
+              -keyalg RSA -keysize 2048 -validity 10000 -storepass preyrg556pw -keypass preyrg556pw \
+              -dname "CN=paolsbit"
+            echo "KS_PASS=preyrg556pw" >> $GITHUB_ENV
+          fi
+          echo "KS_ALIAS=${{ secrets.KEY_ALIAS || 'preyrg556' }}" >> $GITHUB_ENV
+
+      - name: Build (arm64-v8a, só idTech4 incl. Prey)
+        run: |
+          chmod +x gradlew
+          rm -rf Q3E/libs/armeabi-v7a
+          ./gradlew assembleRelease \
+            -Pabifilters=arm64-v8a \
+            -PstoreFile=$RUNNER_TEMP/release.keystore \
+            -PstorePassword=$KS_PASS -PkeyPassword=$KS_PASS -PkeyAlias=$KS_ALIAS \
+            -Pcmake_options=-DGAME_RTCW=OFF,-DGAME_QUAKE3=OFF,-DGAME_QUAKE2=OFF,-DGAME_QUAKE1=OFF,-DGAME_DOOM=OFF,-DGAME_ETW=OFF,-DGAME_REALRTCW=OFF,-DGAME_FTEQW=OFF,-DGAME_JK=OFF,-DGAME_SERIOUSSAM=OFF,-DGAME_URT=OFF,-DGAME_OPENMOHAA=OFF,-DGAME_SOURCE=OFF,-DGAME_WOLF3D=OFF,-DGAME_SKINDEEP=OFF,-DGAME_XASH3D=OFF
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Prey-RG556-arm64
+          path: idTech4Amm/build/outputs/apk/**/*.apk
