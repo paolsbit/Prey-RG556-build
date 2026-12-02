@@ -26,3 +26,9 @@ grep -n "applicationId" idTech4Amm/build.gradle
 grep -n "android:authorities" idTech4Amm/src/main/AndroidManifest.xml
 grep -n "CONST_PACKAGE_NAME" Q3E/src/main/java/com/n0n3m4/q3e/Q3EGlobals.java
 grep -n "app_name" idTech4Amm/src/main/res/values/strings.xml
+
+
+
+# 5) Layouts use a namespace tied to the old package; switch to res-auto
+grep -rl "apk/res/$OLD_ID" idTech4Amm/src Q3E/src 2>/dev/null | xargs -r sed -i "s#apk/res/$OLD_ID#apk/res-auto#g"
+echo "layouts still using old namespace: $(grep -rl "apk/res/$OLD_ID" idTech4Amm/src Q3E/src 2>/dev/null | wc -l)"
